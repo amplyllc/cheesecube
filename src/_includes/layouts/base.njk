@@ -13,10 +13,78 @@
             <p>Noscript Error: Please enable javascript</p>
         </div>
 
-        {% if (home) %}
-        <script src="/assets/js/display-image.js"></script>
-        <script src="/assets/js/on-scroll.js"></script>
-        {% endif %}
+        <script>
+            (() => {
+            const container = document.querySelector('.cube-container');
+            const cube = container.querySelector('.cube');
+            container.addEventListener('dragstart', e => e.preventDefault());
+            container.addEventListener('mousedown', e => e.preventDefault());
+            container.querySelectorAll('img').forEach(img => img.setAttribute('draggable', 'false'));
+
+            const AUTO_SPEED = 6;
+            const DRAG_SENS  = 0.4;
+            const FRICTION   = 2.5;
+
+            const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            let rotX = -20, rotY = 30;
+            let velX = 0, velY = AUTO_SPEED;
+            let dragging = false;
+            let lastX = 0, lastY = 0, lastT = 0;
+
+            container.addEventListener('pointerdown', e => {
+                dragging = true;
+                container.setPointerCapture(e.pointerId);
+                container.classList.add('dragging');
+                lastX = e.clientX; lastY = e.clientY; lastT = performance.now();
+                velX = velY = 0;
+            });
+
+            container.addEventListener('pointermove', e => {
+                if (!dragging) return;
+                const now = performance.now();
+                const dt = Math.max((now - lastT) / 1000, 0.001);
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+
+                rotY += dx * DRAG_SENS;
+                rotX -= dy * DRAG_SENS;
+
+                velY = (dx * DRAG_SENS) / dt;
+                velX = (-dy * DRAG_SENS) / dt;
+
+                lastX = e.clientX; lastY = e.clientY; lastT = now;
+            });
+
+            const endDrag = e => {
+                if (!dragging) return;
+                dragging = false;
+                container.classList.remove('dragging');
+                if (container.hasPointerCapture(e.pointerId)) container.releasePointerCapture(e.pointerId);
+                if (performance.now() - lastT > 80) velX = velY = 0;
+            };
+            container.addEventListener('pointerup', endDrag);
+            container.addEventListener('pointercancel', endDrag);
+
+            let prev = performance.now();
+            function frame(now) {
+                const dt = Math.min((now - prev) / 1000, 0.05);
+                prev = now;
+
+                if (!dragging) {
+                const k = 1 - Math.exp(-FRICTION * dt);
+                velX += (0 - velX) * k;
+                velY += ((reduceMotion ? 0 : AUTO_SPEED) - velY) * k;
+                rotX += velX * dt;
+                rotY += velY * dt;
+                }
+
+                cube.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+                requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+            })();
+        </script>
 
     </body>
 </html>
